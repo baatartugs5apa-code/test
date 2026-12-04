@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="mn" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Дохионы Үсэг Танигч — AI Хурууны Байрлал Уншигч</title>
+    
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151f32',
+                            950: '#0b1120',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- MediaPipe Hands & Utilities CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col selection:bg-indigo-500/30 selection:text-indigo-200">
+
+    <!-- Toast Notification Container (No alert() used) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Top Navigation Header -->
+    <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-xl">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-indigo-500/20 shrink-0">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 11.5V14m0-2.5v-6a1.5 1.5 0 113 0m-3 6a1.5 1.5 0 00-3 0v2a7.5 7.5 0 0015 0v-5a1.5 1.5 0 00-3 0m-6-3V11m0-5.5v-1a1.5 1.5 0 013 0v1m0 0V11m0-5.5a1.5 1.5 0 013 0v3m0 0V11" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">Дохионы Үсэг Танигч</h1>
+                    <p class="text-xs text-slate-400 hidden sm:block">MediaPipe AI • Бодит цагийн хурууны байрлал уншигч</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Status Pill -->
+                <div id="status-badge" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900 border border-slate-800 text-xs font-medium text-slate-300">
+                    <span id="status-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+                    <span id="status-text">Камер унтарсан</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Dashboard Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6">
+        
+        <!-- Primary Grid: Camera (Left) + Recognition & Controls (Right) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            
+            <!-- Left Column: Camera Feed & Finger State Monitor -->
+            <div class="lg:col-span-7 flex flex-col gap-6">
+                
+                <!-- Camera Card -->
+                <section class="rounded-2xl bg-slate-900/70 border border-slate-800/80 backdrop-blur-md overflow-hidden shadow-2xl">
+                    <!-- Camera Toolbar -->
+                    <div class="px-4 py-3 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-3 bg-slate-900/90">
+                        <div class="flex items-center gap-2">
+                            <button id="btn-toggle-cam" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white text-sm font-semibold transition-all shadow-lg shadow-indigo-600/25 cursor-pointer">
+                                <svg id="icon-cam-start" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                </svg>
+                                <span id="btn-cam-text">Камер асаах</span>
+                            </button>
+
+                            <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700/60 text-xs sm:text-sm text-slate-200 cursor-pointer select-none transition-colors">
+                                <input id="toggle-mirror" type="checkbox" checked class="w-4 h-4 rounded accent-indigo-500 cursor-pointer">
+                                <span>Толин тусгал</span>
+                            </label>
+                        </div>
+
+                        <div class="flex items-center gap-2 text-xs text-slate-400">
+                            <span id="fps-counter" class="px-2.5 py-1 rounded-lg bg-slate-950/60 border border-slate-800 font-mono">0 FPS</span>
+                            <span id="hand-side-badge" class="px-2.5 py-1 rounded-lg bg-slate-950/60 border border-slate-800 hidden">Гар: —</span>
+                        </div>
+                    </div>
+
+                    <!-- Video / Canvas Viewport -->
+                    <div id="camera-container" class="relative w-full aspect-[4/3] sm:aspect-video bg-slate-950 flex items-center justify-center overflow-hidden">
+                        <!-- Hidden raw video element for MediaPipe -->
+                        <video id="input-video" class="hidden" playsinline autoplay muted></video>
+                        
+                        <!-- Output Canvas for drawing video + 21 landmarks -->
+                        <canvas id="output-canvas" class="w-full h-full object-cover block"></canvas>
+
+                        <!-- Idle Placeholder Overlay -->
+                        <div id="camera-placeholder" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-slate-950/90">
+                            <div class="w-16 h-16 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center mb-4 text-indigo-400">
+                                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                </svg>
+                            </div>
+                            <h2 class="text-lg font-semibold text-white mb-1">Камер идэвхгүй байна</h2>
+                            <p class="text-sm text-slate-400 max-w-md mb-4">
+                                "Камер асаах" товчийг дарж гараа камерын өмнө харуулснаар дохионы үсгийг бодит цагт таньж эхэлнэ.
+                            </p>
+                        </div>
+
+                        <!-- Loading AI Model Overlay -->
+                        <div id="loading-overlay" class="hidden absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-slate-950/85 backdrop-blur-sm z-20">
+                            <div class="w-12 h-12 rounded-full border-4 border-indigo-500/30 border-t-indigo-500 animate-spin mb-4"></div>
+                            <p class="text-sm font-medium text-white">AI загвар ачаалж байна...</p>
+                            <p class="text-xs text-slate-400 mt-1">MediaPipe Hands 21 цэгийн илрүүлэгч бэлтгэж байна</p>
+                        </div>
+
+                        <!-- Floating Live Detection Pill inside Canvas -->
+                        <div id="live-overlay-badge" class="hidden absolute bottom-3 left-3 right-3 sm:right-auto flex items-center gap-3 px-4 py-2.5 rounded-xl bg-slate-950/80 backdrop-blur-md border border-slate-700/70 shadow-xl">
+                            <div class="flex items-center justify-center w-10 h-10 rounded-lg bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 font-extrabold text-xl" id="overlay-letter">—</div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center justify-between gap-2 text-xs">
+                                    <span id="overlay-source" class="text-slate-300 font-medium truncate">Тогтворжуулж байна...</span>
+                                    <span id="overlay-percent" class="text-indigo-400 font-mono font-semibold">0%</span>
+                                </div>
+                                <div class="w-36 sm:w-44 h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1.5">
+                                    <div id="overlay-progress" class="h-full bg-gradient-to-r from-indigo-500 to-cyan-400 transition-all duration-75 rounded-full" style="width: 0%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Finger State Monitor Card -->
+                <section class="rounded-2xl bg-slate-900/70 border border-slate-800/80 backdrop-blur-md p-4 sm:p-5 shadow-xl">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>
+                            <h2 class="text-sm sm:text-base font-semibold text-white">Хурууны байрлал (Бодит цагт)</h2>
+                        </div>
+                        <div class="flex items-center gap-2 text-xs">
+                            <span class="text-slate-400">Алгын чиглэл:</span>
+                            <span id="palm-orientation" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200 font-medium border border-slate-700/60">Тодорхойгүй</span>
+                        </div>
+                    </div>
+
+                    <!-- 5 Fingers Grid -->
+                    <div class="grid grid-cols-5 gap-2 sm:gap-3" id="finger-monitor-grid">
+                        <!-- Thumb -->
+                        <div id="finger-card-0" class="flex flex-col items-center p-2.5 sm:p-3 rounded-xl bg-slate-950/70 border border-slate-800 transition-all duration-150">
+                            <div id="finger-bar-0" class="w-2.5 h-10 sm:h-12 rounded-full bg-slate-700 mb-2 transition-all duration-150"></div>
+                            <span class="text-xs font-semibold text-slate-200">Эрхий</span>
+                            <span id="finger-state-0" class="text-[11px] text-slate-500 mt-0.5">—</span>
+                        </div>
+                        <!-- Index -->
+                        <div id="finger-card-1" class="flex flex-col items-center p-2.5 sm:p-3 rounded-xl bg-slate-950/70 border border-slate-800 transition-all duration-150">
+                            <div id="finger-bar-1" class="w-2.5 h-10 sm:h-12 rounded-full bg-slate-700 mb-2 transition-all duration-150"></div>
+                            <span class="text-xs font-semibold text-slate-200">Долоовор</span>
+                            <span id="finger-state-1" class="text-[11px] text-slate-500 mt-0.5">—</span>
+                        </div>
+                        <!-- Middle -->
+                        <div id="finger-card-2" class="flex flex-col items-center p-2.5 sm:p-3 rounded-xl bg-slate-950/70 border border-slate-800 transition-all duration-150">
+                            <div id="finger-bar-2" class="w-2.5 h-10 sm:h-12 rounded-full bg-slate-700 mb-2 transition-all duration-150"></div>
+                            <span class="text-xs font-semibold text-slate-200">Дунд</span>
+                            <span id="finger-state-2" class="text-[11px] text-slate-500 mt-0.5">—</span>
+                        </div>
+                        <!-- Ring -->
+                        <div id="finger-card-3" class="flex flex-col items-center p-2.5 sm:p-3 rounded-xl bg-slate-950/70 border border-slate-800 transition-all duration-150">
+                            <div id="finger-bar-3" class="w-2.5 h-10 sm:h-12 rounded-full bg-slate-700 mb-2 transition-all duration-150"></div>
+                            <span class="text-xs font-semibold text-slate-200">Ядам</span>
+                            <span id="finger-state-3" class="text-[11px] text-slate-500 mt-0.5">—</span>
+                        </div>
+                        <!-- Pinky -->
+                        <div id="finger-card-4" class="flex flex-col items-center p-2.5 sm:p-3 rounded-xl bg-slate-950/70 border border-slate-800 transition-all duration-150">
+                            <div id="finger-bar-4" class="w-2.5 h-10 sm:h-12 rounded-full bg-slate-700 mb-2 transition-all duration-150"></div>
+                            <span class="text-xs font-semibold text-slate-200">Чигчий</span>
+                            <span id="finger-state-4" class="text-[11px] text-slate-500 mt-0.5">—</span>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Right Column: Recognition Output, Word Builder & Custom Trainer -->
+            <div class="lg:col-span-5 flex flex-col gap-6">
+                
+                <!-- Current Recognized Letter & Stability Buffer -->
+                <section class="rounded-2xl bg-slate-900/70 border border-slate-800/80 backdrop-blur-md p-5 shadow-xl">
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-sm font-semibold text-slate-300">Танигдсан үсэг</h2>
+                        <span id="match-mode-badge" class="text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700/60">Хүлээж байна</span>
+                    </div>
+
+                    <div class="flex items-center gap-5">
+                        <!-- Big Letter Display -->
+                        <div class="relative w-24 h-24 rounded-2xl bg-gradient-to-br from-slate-950 to-slate-900 border border-slate-700/80 flex items-center justify-center shadow-inner shrink-0">
+                            <span id="detected-letter" class="text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-br from-indigo-400 to-cyan-300">—</span>
+                        </div>
+
+                        <!-- Progress & Hold Instruction -->
+                        <div class="flex-1 min-w-0">
+                            <p id="detected-hint" class="text-sm font-medium text-white mb-1">Гараа камерт харуулна уу</p>
+                            <p class="text-xs text-slate-400 mb-3">Үсгийг ~1 секунд тогтвортой барьснаар текст рүү автоматаар нэмэгдэнэ.</p>
+                            
+                            <div class="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+                                <div id="hold-progress-bar" class="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-cyan-400 transition-all duration-75 rounded-full" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Formed Word / Sentence Builder -->
+                <section class="rounded-2xl bg-slate-900/70 border border-slate-800/80 backdrop-blur-md p-5 shadow-xl flex flex-col gap-4">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-sm font-semibold text-slate-200">Бүтсэн үг / өгүүлбэр</h2>
+                        <span id="char-count" class="text-xs text-slate-400 font-mono">0 тэмдэгт</span>
+                    </div>
+
+                    <!-- Text Display Area -->
+                    <div class="relative">
+                        <textarea id="output-text" rows="3" readonly placeholder="Танигдсан үсгүүд энд дараалан бичигдэнэ..." class="w-full rounded-xl bg-slate-950/90 border border-slate-800 p-3.5 text-lg font-semibold tracking-wide text-white placeholder-slate-600 focus:outline-none focus:border-indigo-500/60 resize-none"></textarea>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        <button id="btn-space" class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-xs sm:text-sm font-medium text-slate-200 transition-all cursor-pointer flex items-center justify-center gap-1.5">
+                            <span>␣</span> Зай авах
+                        </button>
+                        <button id="btn-backspace" class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-xs sm:text-sm font-medium text-slate-200 transition-all cursor-pointer flex items-center justify-center gap-1.5">
+                            <span>⌫</span> Устгах
+                        </button>
+                        <button id="btn-clear" class="px-3 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 active:scale-95 text-xs sm:text-sm font-medium text-rose-300 transition-all cursor-pointer flex items-center justify-center gap-1.5">
+                            Цэвэрлэх
+                        </button>
+                        <button id="btn-copy" class="px-3 py-2.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 active:scale-95 text-xs sm:text-sm font-medium text-indigo-300 transition-all cursor-pointer flex items-center justify-center gap-1.5">
+                            Хуулах
+                        </button>
+                        <button id="btn-speak" class="col-span-2 px-3 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 active:scale-95 text-xs sm:text-sm font-medium text-cyan-300 transition-all cursor-pointer flex items-center justify-center gap-1.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                            </svg>
+                            Уншуулах
+                        </button>
+                    </div>
+                </section>
+
+                <!-- Custom Gesture Trainer (Supports Mongolian Cyrillic & Custom Signs) -->
+                <section class="rounded-2xl bg-slate-900/70 border border-slate-800/80 backdrop-blur-md p-5 shadow-xl flex flex-col gap-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 class="text-sm font-semibold text-white">Өөрийн үсэг сургах</h2>
+                            <p class="text-xs text-slate-400 mt-0.5">Кирилл (А, Б, Ө, Ү...) эсвэл дурын дохиог хадгалах</p>
+                        </div>
+                        <span id="custom-count-badge" class="text-xs px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 font-medium">0 дохио</span>
+                    </div>
+
+                    <div class="flex gap-2">
+                        <input id="custom-label-input" type="text" maxlength="10" placeholder="Жнь: А, Б, Ө, Сайн..." class="flex-1 rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+                        <button id="btn-save-custom" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-sm font-semibold transition-all shadow-lg shadow-emerald-600/20 cursor-pointer shrink-0">
+                            Хадгалах
+                        </button>
+                    </div>
+
+                    <!-- Saved Custom Gestures List -->
+                    <div id="custom-list" class="flex flex-wrap gap-2 max-h-36 overflow-y-auto pt-1">
+                        <p class="text-xs text-slate-500 italic">Хадгалсан өөрийн дохио одоогоор алга.</p>
+                    </div>
+                </section>
+            </div>
+        </div>
+
+        <!-- Collapsible / Tabbed Interactive Reference Guide -->
+        <section class="rounded-2xl bg-slate-900/70 border border-slate-800/80 backdrop-blur-md overflow-hidden shadow-xl">
+            <button id="btn-toggle-guide" class="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-slate-800/40 transition-colors cursor-pointer">
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h2 class="text-sm sm:text-base font-semibold text-white">Үсгийн гарын авлага (Суурилагдсан 19 үсэг)</h2>
+                        <p class="text-xs text-slate-400">Дохионы цагаан толгойн үндсэн үсгүүдийн хурууны байрлалыг харах</p>
+                    </div>
+                </div>
+                <svg id="guide-chevron" class="w-5 h-5 text-slate-400 transition-transform duration-200 rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                </svg>
+            </button>
+
+            <div id="guide-content" class="px-5 pb-5 border-t border-slate-800/80 pt-4">
+                <div id="guide-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+                    <!-- Populated via JavaScript -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-800/60 py-4 text-center text-xs text-slate-500">
+        Дохионы Үсэг Танигч • Бүх боловсруулалт таны төхөөрөмж дээр орон нутагт (Local) хийгдэнэ.
+    </footer>
+
+    <!-- Application Logic -->
+    <script>
+        /**
+         * Дохионы Үсэг Танигч (Sign Language Letter Recognizer)
+         * Uses MediaPipe Hands for 21-point 3D hand landmark detection,
+         * geometric heuristics for 19 built-in static letters,
+         * and a normalized Euclidean k-NN classifier for custom user-trained signs.
+         */
+
+        // ==========================================
+        // 1. DOM ELEMENTS & APPLICATION STATE
+        // ==========================================
+        const videoEl = document.getElementById('input-video');
+        const canvasEl = document.getElementById('output-canvas');
+        const canvasCtx = canvasEl.getContext('2d');
+        const cameraContainer = document.getElementById('camera-container');
+        const cameraPlaceholder = document.getElementById('camera-placeholder');
+        const loadingOverlay = document.getElementById('loading-overlay');
+        const liveOverlayBadge = document.getElementById('live-overlay-badge');
+
+        const btnToggleCam = document.getElementById('btn-toggle-cam');
+        const btnCamText = document.getElementById('btn-cam-text');
+        const toggleMirror = document.getElementById('toggle-mirror');
+        const statusDot = document.getElementById('status-dot');
+        const statusText = document.getElementById('status-text');
+        const fpsCounter = document.getElementById('fps-counter');
+        const handSideBadge = document.getElementById('hand-side-badge');
+
+        const palmOrientationEl = document.getElementById('palm-orientation');
+        const detectedLetterEl = document.getElementById('detected-letter');
+        const detectedHintEl = document.getElementById('detected-hint');
+        const matchModeBadge = document.getElementById('match-mode-badge');
+        const holdProgressBar = document.getElementById('hold-progress-bar');
+
+        const overlayLetter = document.getElementById('overlay-letter');
+        const overlaySource = document.getElementById('overlay-source');
+        const overlayPercent = document.getElementById('overlay-percent');
+        const overlayProgress = document.getElementById('overlay-progress');
+
+        const outputTextEl = document.getElementById('output-text');
+        const charCountEl = document.getElementById('char-count');
+        const btnSpace = document.getElementById('btn-space');
+        const btnBackspace = document.getElementById('btn-backspace');
+        const btnClear = document.getElementById('btn-clear');
+        const btnCopy = document.getElementById('btn-copy');
+        const btnSpeak = document.getElementById('btn-speak');
+
+        const customLabelInput = document.getElementById('custom-label-input');
+        const btnSaveCustom = document.getElementById('btn-save-custom');
+        const customListEl = document.getElementById('custom-list');
+        const customCountBadge = document.getElementById('custom-count-badge');
+
+        const btnToggleGuide = document.getElementById('btn-toggle-guide');
+        const guideContent = document.getElementById('guide-content');
+        const guideChevron = document.getElementById('guide-chevron');
+        const guideGrid = document.getElementById('guide-grid');
+
+        // App State
+        let isCameraRunning = false;
+        let isModelLoaded = false;
+        let mediaStream = null;
+        let animationFrameId = null;
+        let hands = null;
+        let isProcessingFrame = false;
+
+        // Latest detected landmarks for custom training
+        let latestLandmarks = null;
+
+        // Stability buffer state (~1000ms hold to commit letter)
+        const HOLD_DURATION_MS = 1000;
+        let currentCandidate = null;
+        let candidateStartTime = 0;
+        let lastCommittedCandidate = null;
+        let hasCommittedCurrentHold = false;
+
+        // FPS tracking
+        let frameCount = 0;
+        let lastFpsTime = performance.now();
+
+        // Custom gestures stored in localStorage
+        const STORAGE_KEY = 'mn_sign_language_custom_gestures_v1';
+        let customGestures = loadCustomGestures();
+
+        // Reference Guide Data
+        const REFERENCE_LETTERS = [
+            { letter: 'A', desc: '4 хуруу нугалсан, эрхий хуруу хажууд дээш чиглэсэн' },
+            { letter: 'B', desc: '4 хуруу дээш дэлгэсэн, эрхий хуруу алга руу нугалсан' },
+            { letter: 'C', desc: 'Бүх хуруунууд хагас нугалж "C" хэлбэр үүсгэсэн' },
+            { letter: 'D', desc: 'Долоовор хуруу дээш, бусад нь эрхийтэй нийлж тойрог үүсгэсэн' },
+            { letter: 'E', desc: 'Бүх 5 хуруу алга руу чанга нугалсан' },
+            { letter: 'F', desc: 'Эрхий ба долоовор нийлж тойрог, бусад 3 хуруу дэлгэсэн' },
+            { letter: 'G', desc: 'Долоовор ба эрхий хажуу тийш чиглэсэн, бусад нь нугалсан' },
+            { letter: 'H', desc: 'Долоовор ба дунд хуруу хажуу тийш зэрэгцэн чиглэсэн' },
+            { letter: 'I', desc: 'Зөвхөн чигчий хуруу дээш дэлгэсэн, бусад нь нугалсан' },
+            { letter: 'K', desc: 'Долоовор, дунд V хэлбэртэй, эрхий дунд нь байрласан' },
+            { letter: 'L', desc: 'Эрхий ба долоовор хуруу 90° өнцөг ("L") үүсгэсэн' },
+            { letter: 'O', desc: 'Бүх хурууны үзүүр эрхийтэй нийлж "O" тойрог үүсгэсэн' },
+            { letter: 'R', desc: 'Долоовор ба дунд хуруу зөрүүлсэн (хэрээсэлсэн)' },
+            { letter: 'S', desc: 'Атгасан гар, эрхий хуруу нугалсан хуруунуудын урд байрлана' },
+            { letter: 'U', desc: 'Долоовор ба дунд хуруу дээш нийлүүлэн дэлгэсэн' },
+            { letter: 'V', desc: 'Долоовор ба дунд хуруу дээш салган "V" үүсгэсэн' },
+            { letter: 'W', desc: 'Долоовор, дунд, ядам 3 хуруу дээш дэлгэсэн' },
+            { letter: 'X', desc: 'Долоовор хуруу дэгээ шиг хагас нугалсан, бусад нь атгасан' },
+            { letter: 'Y', desc: 'Эрхий ба чигчий хуруу дэлгэсэн, дунд 3 хуруу нугалсан' }
+        ];
+
+        // ==========================================
+        // 2. TOAST NOTIFICATION HELPER
+        // ==========================================
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                info: 'bg-slate-900/95 border-indigo-500/40 text-slate-100',
+                success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-100',
+                error: 'bg-rose-950/95 border-rose-500/40 text-rose-100',
+                warning: 'bg-amber-950/95 border-amber-500/40 text-amber-100'
+            };
+
+            toast.className = `pointer-events-auto px-4 py-3 rounded-xl border backdrop-blur-md shadow-xl text-sm font-medium flex items-center justify-between gap-3 transition-all duration-300 translate-y-0 opacity-100 ${colors[type] || colors.info}`;
+            toast.innerHTML = `<span>${message}</span>`;
+            
+            container.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // ==========================================
+        // 3. GEOMETRY & NORMALIZATION HELPERS
+        // ==========================================
+        function dist2D(a, b) {
+            return Math.hypot(a.x - b.x, a.y - b.y);
+        }
+
+        function dist3D(a, b) {
+            return Math.hypot(a.x - b.x, a.y - b.y, (a.z || 0) - (b.z || 0));
+        }
+
+        /**
+         * Normalizes 21 landmarks to be translation & scale invariant:
+         * - Origin at wrist (landmark 0)
+         * - Scaled by distance from wrist (0) to middle finger MCP (9)
+         * Returns a flat 63-element array [x0,y0,z0, ...].
+         */
+        function normalizeLandmarks(landmarks) {
+            const wrist = landmarks[0];
+            const middleMcp = landmarks[9];
+            const scale = dist3D(wrist, middleMcp) || 1e-6;
+            const vec = [];
+            for (let i = 0; i < 21; i++) {
+                vec.push((landmarks[i].x - wrist.x) / scale);
+                vec.push((landmarks[i].y - wrist.y) / scale);
+                vec.push(((landmarks[i].z || 0) - (wrist.z || 0)) / scale);
+            }
+            return vec;
+        }
+
+        /**
+         * Computes Euclidean distance between two normalized landmark vectors.
+         */
+        function vectorDistance(v1, v2) {
+            let sum = 0;
+            for (let i = 0; i < v1.length; i++) {
+                const d = v1[i] - v2[i];
+                sum += d * d;
+            }
+            return Math.sqrt(sum);
+        }
+
+        // ==========================================
+        // 4. FINGER STATE & PALM ORIENTATION ANALYSIS
+        // ==========================================
+        function analyzeHandGeometry(landmarks, handednessLabel) {
+            const wrist = landmarks[0];
+            const palmSize = dist2D(wrist, landmarks[9]) || 0.001;
+
+            // Check extension for 4 non-thumb fingers (Index=1, Middle=2, Ring=3, Pinky=4)
+            // A finger is extended if tip is significantly further from wrist than PIP joint
+            const fingerIndices = [
+                { tip: 8, dip: 7, pip: 6, mcp: 5 },   // Index
+                { tip: 12, dip: 11, pip: 10, mcp: 9 }, // Middle
+                { tip: 16, dip: 15, pip: 14, mcp: 13 },// Ring
+                { tip: 20, dip: 19, pip: 18, mcp: 17 } // Pinky
+            ];
+
+            const extended = [false, false, false, false, false]; // [Thumb, Index, Middle, Ring, Pinky]
+
+            // Thumb extension: compare distance from thumb tip (4) to pinky MCP (17) vs thumb IP (3) to pinky MCP (17)
+            // Also check distance from thumb tip (4) to index MCP (5)
+            const thumbTipToPinkyMcp = dist2D(landmarks[4], landmarks[17]);
+            const thumbIpToPinkyMcp = dist2D(landmarks[3], landmarks[17]);
+            const thumbTipToIndexMcp = dist2D(landmarks[4], landmarks[5]);
+            extended[0] = (thumbTipToPinkyMcp > thumbIpToPinkyMcp * 1.12) && (thumbTipToIndexMcp > palmSize * 0.42);
+
+            for (let i = 0; i < 4; i++) {
+                const { tip, pip, mcp } = fingerIndices[i];
+                const dTipWrist = dist2D(landmarks[tip], wrist);
+                const dPipWrist = dist2D(landmarks[pip], wrist);
+                const dTipMcp = dist2D(landmarks[tip], landmarks[mcp]);
+                extended[i + 1] = (dTipWrist > dPipWrist * 1.08) && (dTipMcp > palmSize * 0.45);
+            }
+
+            // Palm Orientation estimation using cross product of (wrist->indexMcp) and (wrist->pinkyMcp)
+            const v1x = landmarks[5].x - wrist.x;
+            const v1y = landmarks[5].y - wrist.y;
+            const v2x = landmarks[17].x - wrist.x;
+            const v2y = landmarks[17].y - wrist.y;
+            const crossZ = v1x * v2y - v1y * v2x;
+
+            let orientation = 'Хажуу';
+            const absCross = Math.abs(crossZ);
+            if (absCross > 0.008) {
+                // Adjust sign based on handedness
+                const isRight = handednessLabel === 'Right';
+                const facingCamera = isRight ? (crossZ < 0) : (crossZ > 0);
+                orientation = facingCamera ? 'Алга урагш' : 'Алга хойш';
+            }
+
+            return { extended, palmSize, orientation };
+        }
+
+        // ==========================================
+        // 5. BUILT-IN HEURISTIC CLASSIFIER (19 LETTERS)
+        // ==========================================
+        function classifyBuiltInLetter(landmarks, analysis) {
+            const { extended, palmSize } = analysis;
+            const [thumb, index, middle, ring, pinky] = extended;
+
+            const dThumbIndex = dist2D(landmarks[4], landmarks[8]) / palmSize;
+            const dThumbMiddle = dist2D(landmarks[4], landmarks[12]) / palmSize;
+            const dIndexMiddle = dist2D(landmarks[8], landmarks[12]) / palmSize;
+            const dThumbRing = dist2D(landmarks[4], landmarks[16]) / palmSize;
+
+            // Check horizontal pointing for G and H
+            const indexDx = Math.abs(landmarks[8].x - landmarks[5].x);
+            const indexDy = Math.abs(landmarks[8].y - landmarks[5].y);
+            const isIndexHorizontal = indexDx > indexDy * 1.25;
+
+            // 1. O: All fingertips close to thumb tip
+            if (dThumbIndex < 0.32 && dThumbMiddle < 0.38 && !ring && !pinky && landmarks[8].y < landmarks[6].y + 0.1) {
+                if (dThumbRing < 0.48) return 'O';
+            }
+
+            // 2. F: Thumb & Index touching, Middle/Ring/Pinky extended
+            if (dThumbIndex < 0.32 && middle && ring && pinky) {
+                return 'F';
+            }
+
+            // 3. B: 4 fingers extended, thumb tucked across palm
+            if (!thumb && index && middle && ring && pinky) {
+                return 'B';
+            }
+
+            // 4. W: Index, Middle, Ring extended; Thumb & Pinky curled
+            if (!thumb && index && middle && ring && !pinky) {
+                return 'W';
+            }
+
+            // 5. Y: Thumb & Pinky extended; Index, Middle, Ring curled
+            if (thumb && !index && !middle && !ring && pinky) {
+                return 'Y';
+            }
+
+            // 6. I: Only Pinky extended
+            if (!thumb && !index && !middle && !ring && pinky) {
+                return 'I';
+            }
+
+            // 7. L: Thumb & Index extended at ~90 deg, others curled
+            if (thumb && index && !middle && !ring && !pinky && !isIndexHorizontal) {
+                if (dThumbIndex > 0.65) return 'L';
+            }
+
+            // 8. G: Index (and thumb) pointing horizontally
+            if (index && !middle && !ring && !pinky && isIndexHorizontal) {
+                return 'G';
+            }
+
+            // 9. H: Index & Middle pointing horizontally
+            if (index && middle && !ring && !pinky && isIndexHorizontal) {
+                return 'H';
+            }
+
+            // 10. R, U, V, K: Index & Middle extended vertically, Ring & Pinky curled
+            if (index && middle && !ring && !pinky && !isIndexHorizontal) {
+                // K: Thumb tip is positioned between index and middle PIP/MCP
+                const thumbBetween = dist2D(landmarks[4], landmarks[10]) / palmSize < 0.42;
+                if (thumb && thumbBetween && dIndexMiddle > 0.28) {
+                    return 'K';
+                }
+                // R: Index and Middle crossed or very tight with tip x inverted
+                if (dIndexMiddle < 0.17) {
+                    return 'R';
+                }
+                // U: Index and Middle together
+                if (dIndexMiddle < 0.34) {
+                    return 'U';
+                }
+                // V: Index and Middle spread apart
+                return 'V';
+            }
+
+            // 11. D: Only Index extended vertically, thumb touching middle
+            if (!thumb && index && !middle && !ring && !pinky && !isIndexHorizontal) {
+                return 'D';
+            }
+
+            // 12. C: Curved hand (thumb & index form a C gap, fingers partially curved)
+            if (dThumbIndex > 0.35 && dThumbIndex < 0.85 && !index && !middle && !ring && !pinky) {
+                const indexTipToMcp = dist2D(landmarks[8], landmarks[5]) / palmSize;
+                if (indexTipToMcp > 0.42) {
+                    return 'C';
+                }
+            }
+
+            // 13. X: Index partially hooked, others curled
+            if (!thumb && !middle && !ring && !pinky) {
+                const indexPipToWrist = dist2D(landmarks[6], landmarks[0]);
+                const indexTipToWrist = dist2D(landmarks[8], landmarks[0]);
+                if (indexTipToWrist > indexPipToWrist * 0.85 && indexTipToWrist < indexPipToWrist * 1.08) {
+                    return 'X';
+                }
+            }
+
+            // 14. A, S, E: All 4 fingers curled
+            if (!index && !middle && !ring && !pinky) {
+                // A: Thumb extended or resting cleanly on the side pointing up
+                const thumbHigh = landmarks[4].y < landmarks[6].y;
+                if (thumb || (thumbHigh && dThumbIndex > 0.38)) {
+                    return 'A';
+                }
+                // E: Thumb tucked low under fingertips
+                if (landmarks[4].y > landmarks[10].y) {
+                    return 'E';
+                }
+                // S: Fist with thumb across front of curled fingers
+                return 'S';
+            }
+
+            return null;
+        }
+
+        // ==========================================
+        // 6. CUSTOM GESTURE CLASSIFIER (LOCALSTORAGE)
+        // ==========================================
+        function loadCustomGestures() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                return raw ? JSON.parse(raw) : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveCustomGesturesToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(customGestures));
+            } catch (e) {
+                showToast('Хадгалахад алдаа гарлаа (Storage дүүрсэн байж магадгүй).', 'error');
+            }
+        }
+
+        function classifyCustomGesture(landmarks) {
+            if (!customGestures.length) return null;
+            const currentVec = normalizeLandmarks(landmarks);
+
+            let bestLabel = null;
+            let bestDist = Infinity;
+
+            for (const sample of customGestures) {
+                const d = vectorDistance(currentVec, sample.vector);
+                if (d < bestDist) {
+                    bestDist = d;
+                    bestLabel = sample.label;
+                }
+            }
+
+            // Threshold for normalized 21-point 3D vector distance
+            if (bestDist < 1.35) {
+                return { label: bestLabel, distance: bestDist };
+            }
+            return null;
+        }
+
+        function renderCustomGesturesList() {
+            customCountBadge.textContent = `${customGestures.length} дохио`;
+            if (customGestures.length === 0) {
+                customListEl.innerHTML = `<p class="text-xs text-slate-500 italic">Хадгалсан өөрийн дохио одоогоор алга.</p>`;
+                return;
+            }
+
+            customListEl.innerHTML = '';
+            customGestures.forEach((item, idx) => {
+                const chip = document.createElement('div');
+                chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs font-medium text-slate-200';
+                chip.innerHTML = `
+                    <span class="font-bold text-indigo-300">${escapeHtml(item.label)}</span>
+                    <button data-idx="${idx}" class="btn-del-custom text-slate-400 hover:text-rose-400 transition-colors cursor-pointer ml-0.5" title="Устгах">✕</button>
+                `;
+                customListEl.appendChild(chip);
+            });
+
+            customListEl.querySelectorAll('.btn-del-custom').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const index = parseInt(e.currentTarget.getAttribute('data-idx'), 10);
+                    const removed = customGestures.splice(index, 1)[0];
+                    saveCustomGesturesToStorage();
+                    renderCustomGesturesList();
+                    showToast(`"${removed.label}" дохиог устгалаа.`, 'info');
+                });
+            });
+        }
+
+        function escapeHtml(str) {
+            return str.replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+
+        // ==========================================
+        // 7. UI UPDATES (FINGER MONITOR & STABILITY)
+        // ==========================================
+        function updateFingerMonitorUI(extended, orientation) {
+            palmOrientationEl.textContent = orientation;
+            for (let i = 0; i < 5; i++) {
+                const card = document.getElementById(`finger-card-${i}`);
+                const bar = document.getElementById(`finger-bar-${i}`);
+                const stateEl = document.getElementById(`finger-state-${i}`);
+
+                if (extended[i]) {
+                    card.className = 'flex flex-col items-center p-2.5 sm:p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/40 transition-all duration-150';
+                    bar.className = 'w-2.5 h-10 sm:h-12 rounded-full bg-gradient-to-t from-emerald-500 to-cyan-400 shadow-lg shadow-emerald-500/30 mb-2 transition-all duration-150';
+                    stateEl.textContent = 'Дэлгэсэн';
+                    stateEl.className = 'text-[11px] font-semibold text-emerald-400 mt-0.5';
+                } else {
+                    card.className = 'flex flex-col items-center p-2.5 sm:p-3 rounded-xl bg-slate-950/70 border border-slate-800 transition-all duration-150';
+                    bar.className = 'w-2.5 h-5 sm:h-6 mt-5 sm:mt-6 rounded-full bg-slate-700 mb-2 transition-all duration-150';
+                    stateEl.textContent = 'Нугалсан';
+                    stateEl.className = 'text-[11px] text-slate-500 mt-0.5';
+                }
+            }
+        }
+
+        function resetFingerMonitorUI() {
+            palmOrientationEl.textContent = 'Тодорхойгүй';
+            for (let i = 0; i < 5; i++) {
+                const card = document.getElementById(`finger-card-${i}`);
+                const bar = document.getElementById(`finger-bar-${i}`);
+                const stateEl = document.getElementById(`finger-state-${i}`);
+                card.className = 'flex flex-col items-center p-2.5 sm:p-3 rounded-xl bg-slate-950/70 border border-slate-800 transition-all duration-150';
+                bar.className = 'w-2.5 h-10 sm:h-12 rounded-full bg-slate-700 mb-2 transition-all duration-150';
+                stateEl.textContent = '—';
+                stateEl.className = 'text-[11px] text-slate-500 mt-0.5';
+            }
+        }
+
+        function updateStabilityBuffer(detectedLabel, sourceType) {
+            const now = performance.now();
+
+            if (!detectedLabel) {
+                currentCandidate = null;
+                hasCommittedCurrentHold = false;
+                detectedLetterEl.textContent = '—';
+                detectedHintEl.textContent = 'Тодорхой үсэг танигдаагүй байна';
+                matchModeBadge.textContent = 'Хайж байна';
+                matchModeBadge.className = 'text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700/60';
+                holdProgressBar.style.width = '0%';
+                liveOverlayBadge.classList.add('hidden');
+                return;
+            }
+
+            // Update main letter UI
+            detectedLetterEl.textContent = detectedLabel;
+            overlayLetter.textContent = detectedLabel;
+            liveOverlayBadge.classList.remove('hidden');
+
+            if (sourceType === 'custom') {
+                matchModeBadge.textContent = 'Өөрийн дохио';
+                matchModeBadge.className = 'text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+                overlaySource.textContent = 'Өөрийн сургасан дохио';
+            } else {
+                matchModeBadge.textContent = 'Суурилагдсан';
+                matchModeBadge.className = 'text-xs px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30';
+                overlaySource.textContent = 'Суурилагдсан үсэг';
+            }
+
+            if (detectedLabel !== currentCandidate) {
+                currentCandidate = detectedLabel;
+                candidateStartTime = now;
+                hasCommittedCurrentHold = false;
+            }
+
+            const elapsed = now - candidateStartTime;
+            const progress = Math.min(100, Math.round((elapsed / HOLD_DURATION_MS) * 100));
+
+            holdProgressBar.style.width = `${progress}%`;
+            overlayProgress.style.width = `${progress}%`;
+            overlayPercent.textContent = `${progress}%`;
+
+            if (elapsed >= HOLD_DURATION_MS && !hasCommittedCurrentHold) {
+                hasCommittedCurrentHold = true;
+                appendText(detectedLabel);
+                detectedHintEl.textContent = `"${detectedLabel}" нэмэгдлээ! Дараагийн дохиог харуулна уу.`;
+            } else if (!hasCommittedCurrentHold) {
+                detectedHintEl.textContent = `"${detectedLabel}" үсгийг тогтвортой барина уу...`;
+            }
+        }
+
+        function appendText(str) {
+            outputTextEl.value += str;
+            updateCharCount();
+        }
+
+        function updateCharCount() {
+            charCountEl.textContent = `${outputTextEl.value.length} тэмдэгт`;
+        }
+
+        // ==========================================
+        // 8. MEDIAPIPE HANDS SETUP & DRAWING
+        // ==========================================
+        function onHandsResults(results) {
+            if (!isModelLoaded) {
+                isModelLoaded = true;
+                loadingOverlay.classList.add('hidden');
+            }
+
+            // Update FPS
+            frameCount++;
+            const now = performance.now();
+            if (now - lastFpsTime >= 1000) {
+                fpsCounter.textContent = `${frameCount} FPS`;
+                frameCount = 0;
+                lastFpsTime = now;
+            }
+
+            // Match canvas internal resolution to video feed
+            if (videoEl.videoWidth && videoEl.videoHeight) {
+                if (canvasEl.width !== videoEl.videoWidth || canvasEl.height !== videoEl.videoHeight) {
+                    canvasEl.width = videoEl.videoWidth;
+                    canvasEl.height = videoEl.videoHeight;
+                }
+            }
+
+            const width = canvasEl.width;
+            const height = canvasEl.height;
+            const isMirrored = toggleMirror.checked;
+
+            canvasCtx.save();
+            canvasCtx.clearRect(0, 0, width, height);
+
+            if (isMirrored) {
+                canvasCtx.translate(width, 0);
+                canvasCtx.scale(-1, 1);
+            }
+
+            // Draw live video frame
+            canvasCtx.drawImage(results.image, 0, 0, width, height);
+
+            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                const landmarks = results.multiHandLandmarks[0];
+                const handedness = results.multiHandedness?.[0]?.label || 'Right';
+                latestLandmarks = landmarks;
+
+                handSideBadge.classList.remove('hidden');
+                handSideBadge.textContent = handedness === 'Right' ? 'Баруун гар' : 'Зүүн гар';
+
+                // Draw Skeleton Connections
+                drawConnectors(canvasCtx, landmarks, HAND_CONNECTIONS, {
+                    color: '#38bdf8',
+                    lineWidth: 3
+                });
+
+                // Draw 21 Landmarks with distinct colors for fingertips (4, 8, 12, 16, 20)
+                const fingertipIndices = new Set([4, 8, 12, 16, 20]);
+                for (let i = 0; i < landmarks.length; i++) {
+                    const lm = landmarks[i];
+                    const x = lm.x * width;
+                    const y = lm.y * height;
+                    const isTip = fingertipIndices.has(i);
+
+                    canvasCtx.beginPath();
+                    canvasCtx.arc(x, y, isTip ? 7 : 4, 0, 2 * Math.PI);
+                    canvasCtx.fillStyle = isTip ? '#f43f5e' : '#818cf8';
+                    canvasCtx.fill();
+                    canvasCtx.lineWidth = 2;
+                    canvasCtx.strokeStyle = '#ffffff';
+                    canvasCtx.stroke();
+                }
+
+                // Analyze finger states & palm orientation
+                const analysis = analyzeHandGeometry(landmarks, handedness);
+                updateFingerMonitorUI(analysis.extended, analysis.orientation);
+
+                // Priority 1: Custom Trained Gestures
+                const customMatch = classifyCustomGesture(landmarks);
+                if (customMatch) {
+                    updateStabilityBuffer(customMatch.label, 'custom');
+                } else {
+                    // Priority 2: Built-in Heuristic Classifier
+                    const builtInLetter = classifyBuiltInLetter(landmarks, analysis);
+                    updateStabilityBuffer(builtInLetter, 'builtin');
+                }
+            } else {
+                latestLandmarks = null;
+                handSideBadge.classList.add('hidden');
+                resetFingerMonitorUI();
+                updateStabilityBuffer(null, null);
+                detectedHintEl.textContent = 'Гараа камерын өмнө харуулна уу';
+            }
+
+            canvasCtx.restore();
+        }
+
+        function initMediaPipeHands() {
+            if (hands) return;
+            hands = new Hands({
+                locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+            });
+            hands.setOptions({
+                maxNumHands: 1,
+                modelComplexity: 1,
+                minDetectionConfidence: 0.7,
+                minTrackingConfidence: 0.65
+            });
+            hands.onResults(onHandsResults);
+        }
+
+        // ==========================================
+        // 9. CAMERA START / STOP LOOP
+        // ==========================================
+        async function startCamera() {
+            try {
+                btnToggleCam.disabled = true;
+                loadingOverlay.classList.remove('hidden');
+                cameraPlaceholder.classList.add('hidden');
+
+                initMediaPipeHands();
+
+                mediaStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+                    audio: false
+                });
+
+                videoEl.srcObject = mediaStream;
+                await videoEl.play();
+
+                isCameraRunning = true;
+                btnCamText.textContent = 'Камер унтраах';
+                btnToggleCam.classList.remove('bg-indigo-600', 'hover:bg-indigo-500');
+                btnToggleCam.classList.add('bg-rose-600', 'hover:bg-rose-500');
+                statusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+                statusText.textContent = 'Идэвхтэй';
+
+                processVideoFrame();
+                showToast('Камер амжилттай аслаа.', 'success');
+            } catch (err) {
+                console.error('Camera Error:', err);
+                loadingOverlay.classList.add('hidden');
+                cameraPlaceholder.classList.remove('hidden');
+                showToast('Камерт хандах боломжгүй байна. Зөвшөөрлөө шалгана уу.', 'error');
+            } finally {
+                btnToggleCam.disabled = false;
+            }
+        }
+
+        function stopCamera() {
+            isCameraRunning = false;
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+                animationFrameId = null;
+            }
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => track.stop());
+                mediaStream = null;
+            }
+            videoEl.srcObject = null;
+            latestLandmarks = null;
+
+            canvasCtx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+            cameraPlaceholder.classList.remove('hidden');
+            loadingOverlay.classList.add('hidden');
+            liveOverlayBadge.classList.add('hidden');
+            handSideBadge.classList.add('hidden');
+
+            btnCamText.textContent = 'Камер асаах';
+            btnToggleCam.classList.remove('bg-rose-600', 'hover:bg-rose-500');
+            btnToggleCam.classList.add('bg-indigo-600', 'hover:bg-indigo-500');
+            statusDot.className = 'w-2 h-2 rounded-full bg-slate-500';
+            statusText.textContent = 'Камер унтарсан';
+            fpsCounter.textContent = '0 FPS';
+
+            resetFingerMonitorUI();
+            updateStabilityBuffer(null, null);
+        }
+
+        async function processVideoFrame() {
+            if (!isCameraRunning) return;
+            if (videoEl.readyState >= 2 && !isProcessingFrame) {
+                isProcessingFrame = true;
+                try {
+                    await hands.send({ image: videoEl });
+                } catch (e) {
+                    console.error('MediaPipe send error:', e);
+                }
+                isProcessingFrame = false;
+            }
+            animationFrameId = requestAnimationFrame(processVideoFrame);
+        }
+
+        // ==========================================
+        // 10. EVENT LISTENERS
+        // ==========================================
+        btnToggleCam.addEventListener('click', () => {
+            if (isCameraRunning) stopCamera();
+            else startCamera();
+        });
+
+        // Word Builder Controls
+        btnSpace.addEventListener('click', () => appendText(' '));
+        btnBackspace.addEventListener('click', () => {
+            outputTextEl.value = outputTextEl.value.slice(0, -1);
+            updateCharCount();
+        });
+        btnClear.addEventListener('click', () => {
+            outputTextEl.value = '';
+            updateCharCount();
+            showToast('Текстийг цэвэрлэлээ.', 'info');
+        });
+        btnCopy.addEventListener('click', () => {
+            const text = outputTextEl.value.trim();
+            if (!text) {
+                showToast('Хуулах текст алга байна.', 'warning');
+                return;
+            }
+            outputTextEl.select();
+            try {
+                document.execCommand('copy');
+                showToast('Текстийг амжилттай хууллаа!', 'success');
+            } catch (e) {
+                showToast('Хуулахад алдаа гарлаа.', 'error');
+            }
+            window.getSelection()?.removeAllRanges();
+        });
+        btnSpeak.addEventListener('click', () => {
+            const text = outputTextEl.value.trim();
+            if (!text) {
+                showToast('Уншуулах текст алга байна.', 'warning');
+                return;
+            }
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.rate = 0.95;
+                window.speechSynthesis.speak(utterance);
+            } else {
+                showToast('Таны хөтөч дуугаар унших (TTS) дэмжихгүй байна.', 'warning');
+            }
+        });
+
+        // Custom Gesture Save
+        btnSaveCustom.addEventListener('click', () => {
+            const label = customLabelInput.value.trim();
+            if (!label) {
+                showToast('Эхлээд үсэг эсвэл үгээ бичнэ үү.', 'warning');
+                customLabelInput.focus();
+                return;
+            }
+            if (!isCameraRunning || !latestLandmarks) {
+                showToast('Камер асааж, гараа камерт харуулсан байх шаардлагатай.', 'warning');
+                return;
+            }
+
+            const vector = normalizeLandmarks(latestLandmarks);
+            customGestures.push({ label, vector, createdAt: Date.now() });
+            saveCustomGesturesToStorage();
+            renderCustomGesturesList();
+            customLabelInput.value = '';
+            showToast(`"${label}" дохиог амжилттай хадгаллаа!`, 'success');
+        });
+
+        // Reference Guide Toggle
+        btnToggleGuide.addEventListener('click', () => {
+            const isHidden = guideContent.classList.toggle('hidden');
+            guideChevron.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
+        });
+
+        // Populate Reference Guide Grid
+        function initReferenceGuide() {
+            guideGrid.innerHTML = REFERENCE_LETTERS.map(item => `
+                <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800/80 hover:border-indigo-500/40 transition-colors flex items-start gap-3">
+                    <div class="w-9 h-9 rounded-lg bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-extrabold text-lg flex items-center justify-center shrink-0">
+                        ${item.letter}
+                    </div>
+                    <p class="text-xs text-slate-300 leading-relaxed">${item.desc}</p>
+                </div>
+            `).join('');
+        }
+
+        // Initialize UI on load
+        initReferenceGuide();
+        renderCustomGesturesList();
+    </script>
+</body>
+</html>
